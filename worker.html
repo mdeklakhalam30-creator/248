@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Worker Panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font-family:sans-serif;background:#020617;color:white;}
+.container{padding:10px;}
+input,button{width:100%;padding:10px;margin:5px 0;border:none;border-radius:8px;}
+.card{background:#1e293b;padding:10px;margin-top:10px;border-radius:10px;}
+button{background:#22c55e;color:white;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Worker Panel</h2>
+
+<input id="wid" placeholder="Worker ID">
+<button onclick="load()">Load Tasks</button>
+
+<div id="tasks"></div>
+</div>
+
+<script>
+
+function load(){
+  fetch("http://localhost:3000/tasks")
+  .then(r=>r.json())
+  .then(data=>{
+    tasks.innerHTML="";
+    data.forEach((t,i)=>{
+      if(t.worker===wid.value && t.status==="Pending"){
+        tasks.innerHTML+=`
+        <div class="card">
+          ${t.customer}<br>
+          ${t.ac} | ${t.repair}<br>
+
+          <input type="file" onchange="upload(this,${i})">
+
+          <button onclick="complete(${i})">Complete</button>
+        </div>`;
+      }
+    });
+  });
+}
+
+function upload(input,i){
+  let file=input.files[0];
+  let reader=new FileReader();
+
+  reader.onload=function(){
+    fetch("http://localhost:3000/upload",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({index:i,image:reader.result})
+    });
+  };
+
+  reader.readAsDataURL(file);
+}
+
+function complete(i){
+
+  let phone="7739310427";
+
+  fetch("http://localhost:3000/send-otp",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({phone})
+  }).then(()=>{
+
+    let otp=prompt("Enter OTP");
+
+    fetch("http://localhost:3000/verify-otp",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({phone,otp})
+    })
+    .then(r=>r.json())
+    .then(d=>{
+      if(d.success){
+        fetch("http://localhost:3000/complete",{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({index:i})
+        }).then(()=>load());
+      }else alert("Wrong OTP");
+    });
+
+  });
+}
+function startTracking(){
+
+  if(navigator.geolocation){
+    navigator.geolocation.watchPosition(pos => {
+
+      let lat = pos.coords.latitude;
+      let lng = pos.coords.longitude;
+
+      fetch("http://localhost:3000/update-location",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          worker: wid.value,
+          lat: lat,
+          lng: lng
+        })
+      });
+
+    });
+  } else {
+    alert("GPS not supported");
+  }
+
+}
+</script>
+
+</body>
+</html
